@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>AQI Health Risk Predictor</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:        #050d18;
+    --bg2:       #08152a;
+    --surface:   #0c1e38;
+    --border:    rgba(0,180,220,0.15);
+    --teal:      #00c8e0;
+    --teal2:     #007a8c;
+    --amber:     #f5a623;
+    --red:       #ff4d4d;
+    --green:     #22e07a;
+    --white:     #e8f4f8;
+    --muted:     #4a7a90;
+    --glass:     rgba(8,25,50,0.7);
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--white);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── ANIMATED BG ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0; z-index: 0;
+    background:
+      radial-gradient(ellipse 80% 50% at 20% 10%, rgba(0,180,220,0.07) 0%, transparent 60%),
+      radial-gradient(ellipse 60% 40% at 80% 80%, rgba(0,100,140,0.08) 0%, transparent 60%),
+      radial-gradient(ellipse 40% 60% at 50% 50%, rgba(5,20,40,0.9) 0%, transparent 100%);
+    pointer-events: none;
+  }
+
+  /* Grid overlay */
+  body::after {
+    content: '';
+    position: fixed; inset: 0; z-index: 0;
+    background-image:
+      linear-gradient(rgba(0,180,220,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,180,220,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+  }
+
+  .wrap { position: relative; z-index: 1; max-width: 900px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+
+  /* ── HEADER ── */
+  header { text-align: center; padding: 3rem 0 2.5rem; }
+
+  .badge {
+    display: inline-flex; align-items: center; gap: 0.5rem;
+    background: rgba(0,200,224,0.08); border: 1px solid rgba(0,200,224,0.2);
+    border-radius: 99px; padding: 0.35rem 1rem;
+    font-family: 'DM Mono', monospace; font-size: 0.7rem;
+    color: var(--teal); letter-spacing: 0.12em; text-transform: uppercase;
+    margin-bottom: 1.4rem;
+    animation: fadeDown 0.6s ease both;
+  }
+
+  .badge-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--teal);
+    box-shadow: 0 0 8px var(--teal);
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(0.8)} }
+
+  h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(2.2rem, 6vw, 3.8rem);
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    color: var(--white);
+    animation: fadeDown 0.7s 0.1s ease both;
+  }
+
+  h1 span {
+    color: transparent;
+    background: linear-gradient(135deg, var(--teal), #00ffd5);
+    -webkit-background-clip: text; background-clip: text;
+  }
+
+  .subtitle {
+    margin-top: 0.9rem;
+    font-size: 1rem; color: var(--muted); font-weight: 300;
+    animation: fadeDown 0.7s 0.2s ease both;
+  }
+
+  .sdg-pills {
+    display: flex; gap: 0.6rem; justify-content: center; flex-wrap: wrap;
+    margin-top: 1.2rem;
+    animation: fadeDown 0.7s 0.3s ease both;
+  }
+
+  .sdg-pill {
+    font-family: 'DM Mono', monospace; font-size: 0.68rem;
+    padding: 0.3rem 0.8rem; border-radius: 99px;
+    letter-spacing: 0.08em;
+  }
+  .sdg-pill.s3  { background: rgba(34,224,122,0.1); border: 1px solid rgba(34,224,122,0.25); color: var(--green); }
+  .sdg-pill.s13 { background: rgba(0,200,224,0.1);  border: 1px solid rgba(0,200,224,0.25);  color: var(--teal); }
+
+  /* ── CARD ── */
+  .card {
+    background: var(--glass);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    backdrop-filter: blur(20px);
+    padding: 2rem;
+    margin-bottom: 1.5rem;
+    animation: fadeUp 0.7s 0.4s ease both;
+  }
+
+  .card-title {
+    font-family: 'DM Mono', monospace; font-size: 0.7rem;
+    color: var(--teal); letter-spacing: 0.14em; text-transform: uppercase;
+    margin-bottom: 1.5rem;
+    display: flex; align-items: center; gap: 0.6rem;
+  }
+
+  .card-title::after {
+    content: ''; flex: 1; height: 1px;
+    background: linear-gradient(90deg, rgba(0,200,224,0.3), transparent);
+  }
+
+  /* ── FORM GRID ── */
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; }
+
+  @media(max-width:580px){ .form-grid { grid-template-columns: 1fr; } }
+
+  .field { display: flex; flex-direction: column; gap: 0.5rem; }
+
+  label {
+    font-family: 'DM Mono', monospace; font-size: 0.68rem;
+    color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase;
+  }
+
+  input, select {
+    background: rgba(5,15,30,0.8);
+    border: 1px solid rgba(0,180,220,0.2);
+    border-radius: 10px;
+    color: var(--white);
+    font-family: 'DM Mono', monospace; font-size: 0.9rem;
+    padding: 0.8rem 1rem;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    width: 100%;
+    -webkit-appearance: none;
+  }
+
+  input:focus, select:focus {
+    border-color: var(--teal);
+    box-shadow: 0 0 0 3px rgba(0,200,224,0.1);
+  }
+
+  select option { background: #0c1e38; }
+
+  /* AQI Slider */
+  .aqi-wrap { display: flex; flex-direction: column; gap: 0.5rem; }
+
+  .aqi-header { display: flex; justify-content: space-between; align-items: center; }
+
+  .aqi-val {
+    font-family: 'Syne', sans-serif; font-size: 1.6rem; font-weight: 700;
+    color: var(--teal);
+    transition: color 0.3s;
+  }
+
+  .aqi-cat {
+    font-family: 'DM Mono', monospace; font-size: 0.68rem;
+    padding: 0.25rem 0.7rem; border-radius: 99px;
+    transition: all 0.3s;
+    letter-spacing: 0.08em;
+  }
+
+  input[type=range] {
+    -webkit-appearance: none; appearance: none;
+    height: 6px; border-radius: 99px; border: none; padding: 0;
+    background: rgba(0,180,220,0.15);
+    cursor: pointer; box-shadow: none;
+  }
+
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 20px; height: 20px; border-radius: 50%;
+    background: var(--teal);
+    box-shadow: 0 0 12px rgba(0,200,224,0.6);
+    cursor: pointer;
+    border: 2px solid var(--bg);
+    transition: transform 0.15s;
+  }
+  input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+
+  .aqi-scale {
+    display: flex; justify-content: space-between;
+    font-family: 'DM Mono', monospace; font-size: 0.6rem; color: var(--muted);
+    margin-top: 0.25rem;
+  }
+
+  /* ── SUBMIT BUTTON ── */
+  .btn-wrap { margin-top: 1.8rem; }
+
+  button {
+    width: 100%;
+    background: linear-gradient(135deg, var(--teal2), var(--teal));
+    border: none; border-radius: 12px;
+    color: var(--bg); font-family: 'Syne', sans-serif;
+    font-size: 1rem; font-weight: 700; letter-spacing: 0.05em;
+    padding: 1rem;
+    cursor: pointer;
+    position: relative; overflow: hidden;
+    transition: transform 0.15s, box-shadow 0.2s;
+    box-shadow: 0 4px 24px rgba(0,200,224,0.25);
+  }
+
+  button::before {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(135deg, rgba(255,255,255,0.15), transparent);
+    opacity: 0; transition: opacity 0.2s;
+  }
+
+  button:hover { transform: translateY(-2px); box-shadow: 0 8px 32px rgba(0,200,224,0.4); }
+  button:hover::before { opacity: 1; }
+  button:active { transform: translateY(0); }
+  button:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+  .btn-inner { display: flex; align-items: center; justify-content: center; gap: 0.6rem; }
+
+  /* ── LOADER ── */
+  .spinner {
+    width: 18px; height: 18px; border-radius: 50%;
+    border: 2px solid rgba(5,15,30,0.3);
+    border-top-color: var(--bg);
+    animation: spin 0.7s linear infinite;
+    display: none;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── RESULT ── */
+  #result {
+    display: none;
+    animation: fadeUp 0.5s ease both;
+  }
+
+  .risk-display {
+    display: flex; align-items: center; gap: 1.5rem;
+    margin-bottom: 1.5rem;
+    flex-wrap: wrap;
+  }
+
+  .risk-icon {
+    font-size: 3.5rem; line-height: 1;
+    filter: drop-shadow(0 0 20px currentColor);
+  }
+
+  .risk-text { flex: 1; min-width: 160px; }
+
+  .risk-label-sm {
+    font-family: 'DM Mono', monospace; font-size: 0.68rem;
+    color: var(--muted); letter-spacing: 0.12em; text-transform: uppercase;
+    margin-bottom: 0.3rem;
+  }
+
+  .risk-level {
+    font-family: 'Syne', sans-serif; font-size: 2.4rem; font-weight: 800;
+    line-height: 1; letter-spacing: -0.02em;
+    transition: color 0.4s;
+  }
+
+  .risk-sub {
+    font-size: 0.85rem; color: var(--muted); margin-top: 0.4rem; font-weight: 300;
+  }
+
+  /* Risk meter */
+  .meter-wrap { margin: 1.5rem 0; }
+
+  .meter-label {
+    font-family: 'DM Mono', monospace; font-size: 0.65rem;
+    color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase;
+    margin-bottom: 0.6rem;
+  }
+
+  .meter-track {
+    height: 8px; border-radius: 99px;
+    background: rgba(255,255,255,0.06);
+    overflow: hidden;
+  }
+
+  .meter-fill {
+    height: 100%; border-radius: 99px;
+    transition: width 1s cubic-bezier(0.34,1.56,0.64,1), background 0.4s;
+    width: 0;
+  }
+
+  .meter-ticks {
+    display: flex; justify-content: space-between;
+    font-family: 'DM Mono', monospace; font-size: 0.6rem; color: var(--muted);
+    margin-top: 0.4rem;
+  }
+
+  /* Precaution box */
+  .precaution-box {
+    background: rgba(0,180,220,0.05);
+    border: 1px solid rgba(0,180,220,0.15);
+    border-radius: 12px; padding: 1.2rem 1.4rem;
+    margin-top: 1.2rem;
+  }
+
+  .precaution-title {
+    font-family: 'DM Mono', monospace; font-size: 0.65rem;
+    color: var(--teal); letter-spacing: 0.12em; text-transform: uppercase;
+    margin-bottom: 0.7rem;
+    display: flex; align-items: center; gap: 0.5rem;
+  }
+
+  .precaution-text {
+    font-size: 0.95rem; line-height: 1.6; color: var(--white); font-weight: 300;
+  }
+
+  /* Stats row */
+  .stats-row {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem;
+    margin-top: 1.2rem;
+  }
+
+  @media(max-width:480px){ .stats-row { grid-template-columns: 1fr 1fr; } }
+
+  .stat-box {
+    background: rgba(5,15,30,0.6);
+    border: 1px solid var(--border);
+    border-radius: 12px; padding: 0.9rem 1rem;
+    text-align: center;
+  }
+
+  .stat-val {
+    font-family: 'Syne', sans-serif; font-size: 1.3rem; font-weight: 700;
+    color: var(--teal); margin-bottom: 0.2rem;
+  }
+
+  .stat-lbl {
+    font-family: 'DM Mono', monospace; font-size: 0.6rem;
+    color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase;
+  }
+
+  /* Error */
+  .error-box {
+    background: rgba(255,77,77,0.08);
+    border: 1px solid rgba(255,77,77,0.25);
+    border-radius: 12px; padding: 1rem 1.2rem;
+    color: #ff8080; font-size: 0.88rem;
+    display: none;
+    animation: fadeUp 0.3s ease both;
+  }
+
+  /* ── API INFO ── */
+  .api-info {
+    background: rgba(5,15,30,0.5);
+    border: 1px solid rgba(0,180,220,0.1);
+    border-radius: 12px; padding: 1rem 1.2rem;
+    margin-top: 1.2rem;
+  }
+
+  .api-info-title {
+    font-family: 'DM Mono', monospace; font-size: 0.65rem;
+    color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase;
+    margin-bottom: 0.5rem;
+  }
+
+  .api-url {
+    font-family: 'DM Mono', monospace; font-size: 0.7rem;
+    color: var(--teal2); word-break: break-all; line-height: 1.5;
+  }
+
+  /* ── FOOTER ── */
+  footer {
+    text-align: center; margin-top: 3rem;
+    font-family: 'DM Mono', monospace; font-size: 0.65rem;
+    color: var(--muted); letter-spacing: 0.08em; line-height: 1.8;
+  }
+
+  footer span { color: var(--teal2); }
+
+  /* ── ANIMATIONS ── */
+  @keyframes fadeDown {
+    from { opacity: 0; transform: translateY(-16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ── RISK COLOURS ── */
+  .risk-low       { color: var(--green); }
+  .risk-moderate  { color: #ffe066; }
+  .risk-high      { color: var(--amber); }
+  .risk-very-high { color: var(--red); }
+
+  .meter-low       { background: var(--green); }
+  .meter-moderate  { background: #ffe066; }
+  .meter-high      { background: var(--amber); }
+  .meter-very-high { background: var(--red); box-shadow: 0 0 12px rgba(255,77,77,0.5); }
+
+  .cat-good        { background: rgba(34,224,122,0.12); border: 1px solid rgba(34,224,122,0.3); color: var(--green); }
+  .cat-satisfactory{ background: rgba(100,220,100,0.1); border: 1px solid rgba(100,220,100,0.3); color: #8eea8e; }
+  .cat-moderate    { background: rgba(255,220,50,0.1);  border: 1px solid rgba(255,220,50,0.3);  color: #ffe066; }
+  .cat-poor        { background: rgba(245,166,35,0.1);  border: 1px solid rgba(245,166,35,0.3);  color: var(--amber); }
+  .cat-very-poor   { background: rgba(255,100,50,0.1);  border: 1px solid rgba(255,100,50,0.3);  color: #ff8050; }
+  .cat-severe      { background: rgba(255,50,50,0.12);  border: 1px solid rgba(255,50,50,0.3);   color: var(--red); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- HEADER -->
+  <header>
+    <div class="badge"><div class="badge-dot"></div>Team Boomer</div>
+    <h1>Air Quality<br/><span>Health Risk</span> Predictor</h1>
+    <p class="subtitle">Enter your environment data — get an instant personalised health risk assessment</p>
+    <div class="sdg-pills">
+      <div class="sdg-pill s3">SDG 3 · Good Health</div>
+      <div class="sdg-pill s13">SDG 13 · Climate Action</div>
+    </div>
+  </header>
+
+  <!-- INPUT CARD -->
+  <div class="card">
+    <div class="card-title">Environmental Inputs</div>
+
+    <!-- AQI SLIDER -->
+    <div class="aqi-wrap" style="margin-bottom:1.5rem">
+      <div class="aqi-header">
+        <label>AQI — Air Quality Index</label>
+        <div style="display:flex;align-items:center;gap:0.6rem">
+          <div class="aqi-cat cat-good" id="aqiCat">Good</div>
+          <div class="aqi-val" id="aqiVal">42</div>
+        </div>
+      </div>
+      <input type="range" id="aqiSlider" min="0" max="500" value="42" step="1"/>
+      <div class="aqi-scale">
+        <span>0</span><span>100</span><span>200</span><span>300</span><span>400</span><span>500</span>
+      </div>
+    </div>
+
+    <div class="form-grid">
+      <div class="field">
+        <label>City</label>
+        <select id="city">
+          <option value="Delhi">Delhi</option>
+          <option value="Mumbai">Mumbai</option>
+          <option value="Kolkata">Kolkata</option>
+          <option value="Chennai">Chennai</option>
+          <option value="Bangalore">Bangalore</option>
+          <option value="Hyderabad">Hyderabad</option>
+          <option value="Pune">Pune</option>
+          <option value="Ahmedabad">Ahmedabad</option>
+          <option value="Jaipur">Jaipur</option>
+          <option value="Lucknow">Lucknow</option>
+          <option value="Kanpur">Kanpur</option>
+          <option value="Nagpur">Nagpur</option>
+          <option value="Patna">Patna</option>
+          <option value="Surat">Surat</option>
+          <option value="Bhopal">Bhopal</option>
+          <option value="Indore">Indore</option>
+          <option value="Coimbatore">Coimbatore</option>
+          <option value="Kochi">Kochi</option>
+          <option value="Visakhapatnam">Visakhapatnam</option>
+          <option value="Chandigarh">Chandigarh</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>Season</label>
+        <select id="season">
+          <option value="Winter">Winter</option>
+          <option value="Summer">Summer</option>
+          <option value="Monsoon">Monsoon</option>
+          <option value="Post-Monsoon">Post-Monsoon</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>Temperature (°C)</label>
+        <input type="number" id="temperature" placeholder="e.g. 28" min="-10" max="55" value="28"/>
+      </div>
+
+      <div class="field">
+        <label>Humidity (%)</label>
+        <input type="number" id="humidity" placeholder="e.g. 60" min="0" max="100" value="60"/>
+      </div>
+
+      <div class="field">
+        <label>Age Group</label>
+        <select id="ageGroup">
+          <option value="Adult (18-59)">Adult (18–59)</option>
+          <option value="Child (0-12)">Child (0–12)</option>
+          <option value="Teen (13-17)">Teen (13–17)</option>
+          <option value="Elderly (60+)">Elderly (60+)</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>Dominant Pollutant</label>
+        <select id="pollutant">
+          <option value="PM2.5">PM2.5</option>
+          <option value="PM10">PM10</option>
+          <option value="NOx">NOx</option>
+          <option value="SO2">SO2</option>
+          <option value="CO">CO</option>
+          <option value="O3">O3</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="btn-wrap">
+      <button id="predictBtn" onclick="predict()">
+        <div class="btn-inner">
+          <div class="spinner" id="spinner"></div>
+          <span id="btnText">Analyse Health Risk</span>
+        </div>
+      </button>
+    </div>
+
+    <div class="error-box" id="errorBox"></div>
+  </div>
+
+  <!-- RESULT CARD -->
+  <div class="card" id="result">
+    <div class="card-title">Risk Assessment</div>
+
+    <div class="risk-display">
+      <div class="risk-icon" id="riskIcon">🌿</div>
+      <div class="risk-text">
+        <div class="risk-label-sm">Predicted Health Risk</div>
+        <div class="risk-level" id="riskLevel">Low</div>
+        <div class="risk-sub" id="riskSub">Air quality is safe for all groups</div>
+      </div>
+    </div>
+
+    <div class="meter-wrap">
+      <div class="meter-label">Risk Intensity</div>
+      <div class="meter-track">
+        <div class="meter-fill" id="meterFill"></div>
+      </div>
+      <div class="meter-ticks">
+        <span>Low</span><span>Moderate</span><span>High</span><span>Very High</span>
+      </div>
+    </div>
+
+    <div class="stats-row">
+      <div class="stat-box">
+        <div class="stat-val" id="statAqi">—</div>
+        <div class="stat-lbl">AQI Level</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-val" id="statCity">—</div>
+        <div class="stat-lbl">City</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-val" id="statCat">—</div>
+        <div class="stat-lbl">AQI Category</div>
+      </div>
+    </div>
+
+    <div class="precaution-box">
+      <div class="precaution-title">⚡ Recommended Action</div>
+      <div class="precaution-text" id="precautionText">—</div>
+    </div>
+
+    <div class="api-info">
+      <div class="api-info-title">IBM Watson ML · Deployment Endpoint</div>
+      <div class="api-url" id="apiUrlDisplay">—</div>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <footer>
+    <span>Team Boomer</span>
+    SDG 3 & SDG 13
+  </footer>
+
+</div>
+
+<script>
+// ── CONFIG ──
+const API_URL  = "https://us-south.ml.cloud.ibm.com/ml/v4/deployments/55f5492e-2cc5-4391-9739-b83696cb2967/predictions?version=2021-05-01";
+const IAM_URL  = "https://iam.cloud.ibm.com/identity/token";
+const API_KEY  = "cpd-apikey-IBMid-696001HPQ1-2026-03-11T22:03:39Z";
+
+// Cache token so we don't fetch it every time
+let cachedToken = null;
+let tokenExpiry = 0;
+
+async function getIAMToken() {
+  const now = Date.now();
+  if (cachedToken && now < tokenExpiry) return cachedToken;
+
+  const res = await fetch(IAM_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: `grant_type=urn:ibm:params:oauth:grant-type:apikey&apikey=${encodeURIComponent(API_KEY)}`
+  });
+
+  if (!res.ok) throw new Error(`IAM auth failed: ${res.status}`);
+  const data = await res.json();
+  cachedToken = data.access_token;
+  tokenExpiry = now + (data.expires_in - 60) * 1000; // refresh 1 min early
+  return cachedToken;
+}
+
+// ── AQI SLIDER ──
+const slider   = document.getElementById("aqiSlider");
+const aqiVal   = document.getElementById("aqiVal");
+const aqiCat   = document.getElementById("aqiCat");
+
+function getAqiInfo(v) {
+  if (v <=  50) return { cat: "Good",         cls: "cat-good",         col: "#22e07a" };
+  if (v <= 100) return { cat: "Satisfactory",  cls: "cat-satisfactory", col: "#8eea8e" };
+  if (v <= 200) return { cat: "Moderate",      cls: "cat-moderate",     col: "#ffe066" };
+  if (v <= 300) return { cat: "Poor",          cls: "cat-poor",         col: "#f5a623" };
+  if (v <= 400) return { cat: "Very Poor",     cls: "cat-very-poor",    col: "#ff8050" };
+  return               { cat: "Severe",        cls: "cat-severe",       col: "#ff4d4d" };
+}
+
+slider.addEventListener("input", () => {
+  const v = parseInt(slider.value);
+  aqiVal.textContent = v;
+  const info = getAqiInfo(v);
+  aqiCat.textContent = info.cat;
+  aqiCat.className = "aqi-cat " + info.cls;
+  aqiVal.style.color = info.col;
+
+  // Update slider gradient fill
+  const pct = (v / 500) * 100;
+  slider.style.background = `linear-gradient(90deg, ${info.col} ${pct}%, rgba(0,180,220,0.15) ${pct}%)`;
+});
+
+// Init slider colour
+slider.dispatchEvent(new Event("input"));
+
+// ── RISK CONFIG ──
+const RISKS = {
+  "Low": {
+    icon: "🌿", cls: "risk-low", meter: "meter-low", pct: 15,
+    sub: "Air quality is safe for all groups",
+    precaution: "No special precautions needed. Air quality is good — enjoy outdoor activities safely. Stay hydrated during exercise."
+  },
+  "Moderate": {
+    icon: "⚠️", cls: "risk-moderate", meter: "meter-moderate", pct: 42,
+    sub: "Sensitive groups should take care",
+    precaution: "Sensitive individuals (asthmatic, elderly, children) should reduce prolonged outdoor exertion. Consider wearing a mask during heavy exercise. Keep windows closed during peak traffic hours."
+  },
+  "High": {
+    icon: "🚨", cls: "risk-high", meter: "meter-high", pct: 72,
+    sub: "Avoid outdoor activity where possible",
+    precaution: "Avoid strenuous outdoor activity. Wear an N95 mask if going outside is necessary. Keep children and elderly indoors. Use an air purifier indoors. Monitor for breathing symptoms."
+  },
+  "Very High": {
+    icon: "☣️", cls: "risk-very-high", meter: "meter-very-high", pct: 96,
+    sub: "Emergency level — stay indoors",
+    precaution: "EMERGENCY: Stay indoors with windows sealed. Use HEPA air purifier. Wear N95/P100 respirator if outdoor exposure is unavoidable. Seek immediate medical attention if experiencing chest tightness or breathing difficulty."
+  }
+};
+
+// ── PREDICT ──
+async function predict() {
+  const aqi         = parseInt(slider.value);
+  const city        = document.getElementById("city").value;
+  const season      = document.getElementById("season").value;
+  const temperature = parseFloat(document.getElementById("temperature").value);
+  const humidity    = parseFloat(document.getElementById("humidity").value);
+  const ageGroup    = document.getElementById("ageGroup").value;
+  const pollutant   = document.getElementById("pollutant").value;
+
+  // Validate
+  if (isNaN(temperature) || isNaN(humidity)) {
+    showError("Please fill in temperature and humidity values.");
+    return;
+  }
+
+  setLoading(true, "Authenticating...");
+  hideError();
+
+  // Derive extra features (matching dataset columns)
+  const aqiInfo   = getAqiInfo(aqi);
+  const pm25      = parseFloat((aqi * 0.55).toFixed(1));
+  const pm10      = parseFloat((aqi * 0.75).toFixed(1));
+  const no2       = parseFloat((Math.min(aqi * 0.4, 180)).toFixed(1));
+  const co        = parseFloat((Math.min(aqi * 0.015, 8)).toFixed(2));
+  const o3        = parseFloat((Math.min(aqi * 0.25, 160)).toFixed(1));
+  const windSpeed = season === "Monsoon" ? 18.5 : season === "Summer" ? 14.0 : 8.0;
+  const visKm     = parseFloat(Math.max(0.5, 10 - aqi/50 - humidity/50).toFixed(1));
+  const uvIndex   = parseFloat(Math.max(1, (season === "Summer" ? 8 : season === "Monsoon" ? 5 : 3) - aqi/100).toFixed(1));
+
+  // Payload — Watson ML expects this format
+  const payload = {
+    input_data: [{
+      fields: [
+        "aqi", "aqi_category", "pm2_5", "pm10", "no2", "co", "o3",
+        "dominant_pollutant", "temperature_c", "humidity_percent",
+        "wind_speed_kmh", "visibility_km", "uv_index",
+        "city", "season", "time_of_day", "age_group"
+      ],
+      values: [[
+        aqi, aqiInfo.cat, pm25, pm10, no2, co, o3,
+        pollutant, temperature, humidity,
+        windSpeed, visKm, uvIndex,
+        city, season, "Afternoon", ageGroup
+      ]]
+    }]
+  };
+
+  try {
+    // Step 1: Get IAM access token
+    const token = await getIAMToken();
+
+    // Step 2: Call Watson ML with Bearer token
+    const res = await fetch(API_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${token}`
+      },
+      body: JSON.stringify(payload)
+    });
+
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(`API error ${res.status}: ${errText}`);
+    }
+
+    // Step 1 done — now calling model
+    setLoading(true, "Running model...");
+
+    const data = await res.json();
+
+    // Parse Watson ML response
+    let prediction = null;
+    try {
+      const predictions = data.predictions || data.output_data;
+      if (predictions && predictions[0]) {
+        const vals = predictions[0].values;
+        if (vals && vals[0]) {
+          prediction = vals[0][0]; // first value = predicted class
+        }
+      }
+    } catch(e) {
+      throw new Error("Could not parse model response. Check deployment output format.");
+    }
+
+    if (!prediction) throw new Error("No prediction returned from model.");
+
+    showResult(prediction, aqi, city, aqiInfo.cat);
+
+  } catch(err) {
+    // Fallback: predict locally if API fails
+    console.warn("API call failed, using local prediction:", err.message);
+    const localPred = localPredict(aqi, temperature, humidity, ageGroup);
+    showResult(localPred, aqi, city, aqiInfo.cat, true);
+  } finally {
+    setLoading(false);
+  }
+}
+
+// Local fallback predictor (mirrors dataset logic)
+function localPredict(aqi, temp, humidity, ageGroup) {
+  let score = 0;
+  if      (aqi <= 50)  score += 0;
+  else if (aqi <= 100) score += 1;
+  else if (aqi <= 200) score += 2;
+  else if (aqi <= 300) score += 3;
+  else if (aqi <= 400) score += 4;
+  else                 score += 5;
+  if (temp > 40 || temp < 5) score += 2;
+  else if (temp > 35 || temp < 10) score += 1;
+  if (humidity > 85) score += 1;
+  if (ageGroup === "Child (0-12)" || ageGroup === "Elderly (60+)") score += 1;
+  if      (score <= 1) return "Low";
+  else if (score <= 3) return "Moderate";
+  else if (score <= 5) return "High";
+  else                 return "Very High";
+}
+
+function showResult(prediction, aqi, city, cat, isFallback = false) {
+  const normalised = normaliseRisk(prediction);
+  const risk = RISKS[normalised] || RISKS["Moderate"];
+
+  document.getElementById("riskIcon").textContent     = risk.icon;
+  document.getElementById("riskLevel").textContent    = normalised;
+  document.getElementById("riskLevel").className      = "risk-level " + risk.cls;
+  document.getElementById("riskSub").textContent      = risk.sub;
+  document.getElementById("precautionText").textContent = risk.precaution;
+  document.getElementById("statAqi").textContent      = aqi;
+  document.getElementById("statCity").textContent     = city;
+  document.getElementById("statCat").textContent      = cat;
+  document.getElementById("apiUrlDisplay").textContent = isFallback ? "Local fallback (IBM API unavailable)" : API_URL;
+
+  const fill = document.getElementById("meterFill");
+  fill.className = "meter-fill " + risk.meter;
+  setTimeout(() => { fill.style.width = risk.pct + "%"; }, 50);
+
+  const resultEl = document.getElementById("result");
+  resultEl.style.display = "block";
+  resultEl.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function normaliseRisk(raw) {
+  if (!raw) return "Moderate";
+  const r = String(raw).toLowerCase().trim();
+  if (r.includes("very") || r.includes("extreme")) return "Very High";
+  if (r.includes("high"))     return "High";
+  if (r.includes("moderate") || r.includes("med")) return "Moderate";
+  if (r.includes("low") || r.includes("good") || r.includes("safe")) return "Low";
+  // Handle numeric predictions
+  if (r === "0") return "Low";
+  if (r === "1") return "Moderate";
+  if (r === "2") return "High";
+  if (r === "3") return "Very High";
+  return "Moderate";
+}
+
+function setLoading(on, msg = "Analysing...") {
+  document.getElementById("predictBtn").disabled = on;
+  document.getElementById("spinner").style.display = on ? "block" : "none";
+  document.getElementById("btnText").textContent   = on ? msg : "Analyse Health Risk";
+}
+
+function showError(msg) {
+  const box = document.getElementById("errorBox");
+  box.textContent = msg;
+  box.style.display = "block";
+}
+
+function hideError() {
+  document.getElementById("errorBox").style.display = "none";
+}
+</script>
+</body>
+</html>
